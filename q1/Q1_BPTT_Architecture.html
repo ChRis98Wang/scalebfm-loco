@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q1 ScaleBFM × BPTT｜网络与训练说明</title>
+<style>
+:root{--ink:#172b40;--mut:#4d6174;--edge:#d9e4ed;--paper:#f3f7fa;--a:#087a69;--b:#185ab0;--c:#9b4e11}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,sans-serif}main{width:min(1060px,100% - 28px);margin:auto}header{padding:46px 0 12px}h1{line-height:1.15;font-size:clamp(32px,7vw,60px);letter-spacing:-.04em;margin:.2em 0}h2{line-height:1.25;margin:0 0 13px;font-size:26px}h3{line-height:1.3}p{margin:.65em 0}small,.mut{color:var(--mut)}a{color:var(--b);text-underline-offset:3px}nav{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0 22px}nav a,.pill{display:inline-block;padding:4px 11px;border-radius:8px;background:#e8eff7;color:#244261;font-weight:600}section{background:white;border:1px solid var(--edge);border-radius:15px;margin:15px 0;padding:clamp(13px,3vw,27px)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.card{background:#f6f9fc;border:1px solid var(--edge);border-radius:11px;padding:13px 16px}.card h3{margin:4px 0}.teal{color:var(--a)}.blue{color:var(--b)}.amber{color:var(--c)}.alert{border-left:4px solid #af681b;padding:8px 13px;background:#fff8ec;border-radius:3px}code{overflow-wrap:anywhere;background:#eff4f8;color:#183a56;padding:.1em .3em;border-radius:4px;font-size:.91em}figure{margin:14px 0}figcaption{font-size:14px;color:var(--mut);margin-top:6px}.viz{overflow:auto;border:1px solid var(--edge);border-radius:11px;background:#f8fbfd}.viz svg{display:block;width:100%;height:auto;min-width:610px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;min-width:470px}td,th{padding:9px 10px;border-bottom:1px solid var(--edge);vertical-align:top}th{background:#edf4fb}.seq{display:grid;grid-template-columns:36px 1fr;gap:12px;margin:12px 0}.seq b{align-self:start;background:#183e68;color:white;text-align:center;border-radius:9px;padding:4px}footer{margin:25px 0 40px;font-size:14px;color:var(--mut)}@media print{body{background:white}section{break-inside:avoid}.viz svg{min-width:0}nav{display:none}}
+</style></head>
+<body><main>
+<header><small>QYRO Q1 人形｜22 DoF · MuJoCo · 50 Hz 策略</small><h1>ScaleBFM × BPTT</h1><p>先看张量，再看梯度。一个 Actor；世界模型与 Critic 只在训练时使用。</p><p><span class="pill">公开基础版本 9145839</span> <span class="pill">500 Hz 物理／50 Hz 控制</span> <span class="pill">非实机验收报告</span></p></header>
+<nav aria-label="目录"><a href="#actor">Actor 输入输出</a><a href="#modes">三个测试输入</a><a href="#wm">世界模型与 Critic</a><a href="#dr">随机域</a><a href="#train">训练顺序</a><a href="#gait">腿部奖励试验</a></nav>
+
+<section id="actor"><h2>01 · Actor：两路张量，一组关节目标</h2>
+<figure><div class="viz"><svg viewBox="0 0 820 315" role="img" aria-labelledby="a-title a-desc" font-family="system-ui,sans-serif">
+<title id="a-title">本体历史 token 和目标 token 的交叉注意力</title><desc id="a-desc">上排展示三个时间点的动作和本体 token；查询先读三个时间点，再通过交叉注意力读取六个目标槽，最后输出22个关节目标。</desc>
+<g fill="#314e6c" font-size="16" font-weight="700"><text x="23" y="30">本体时间轴｜3 × 72</text><text x="23" y="185">目标时间轴｜6 × 267</text></g>
+<g fill="#dceceb" stroke="#81b7ad"><rect x="23" y="58" width="75" height="54" rx="8"/><rect x="101" y="58" width="75" height="54" rx="8"/><rect x="197" y="58" width="75" height="54" rx="8"/><rect x="275" y="58" width="75" height="54" rx="8"/><rect x="371" y="58" width="75" height="54" rx="8"/><rect x="449" y="58" width="75" height="54" rx="8"/></g>
+<g fill="#214e49" text-anchor="middle" font-size="13"><text x="60" y="91">上次目标</text><text x="139" y="91">本体</text><text x="234" y="91">上次目标</text><text x="312" y="91">本体</text><text x="408" y="91">上次目标</text><text x="487" y="91">本体</text></g>
+<g fill="#426270" text-anchor="middle" font-size="12"><text x="98" y="52">t − 2</text><text x="272" y="52">t − 1</text><text x="447" y="52">t</text></g>
+<path d="M24 120v14h500v-14m0 14h32m30 0v48m25 37h34m-120 0H620" fill="none" stroke="#41698f" stroke-width="2"/>
+<rect x="550" y="58" width="77" height="54" rx="8" fill="#185ab0"/><text x="588" y="91" fill="#fff" text-anchor="middle" font-size="15">Query</text>
+<text x="31" y="154" fill="#345779" font-size="13">每个 token → 96 维；自注意力：7 token × 96，4 头</text>
+<rect x="23" y="195" width="503" height="51" rx="8" fill="#e2ebfa" stroke="#9eb7d9"/><path d="M107 195v51m84-51v51m84-51v51m84-51v51m84-51v51" stroke="#9eb7d9"/><g text-anchor="middle" fill="#234f7e" font-size="14"><text x="65" y="225">槽 1</text><text x="149" y="225">槽 2</text><text x="231" y="225">槽 3</text><text x="315" y="225">槽 4</text><text x="399" y="225">槽 5</text><text x="483" y="225">槽 6</text></g>
+<text x="23" y="276" fill="#345779" font-size="13">每槽 → 96 维 K/V；单帧只开槽 1；无效槽不进注意力</text>
+<rect x="550" y="187" width="77" height="67" rx="8" fill="#185ab0"/><text x="588" y="216" fill="white" text-anchor="middle" font-size="13">交叉</text><text x="588" y="235" fill="white" text-anchor="middle" font-size="13">注意力</text>
+<rect x="650" y="187" width="145" height="67" rx="8" fill="#183e68"/><text x="722" y="217" fill="#fff" text-anchor="middle" font-size="15">96 → 128 → 22</text><text x="722" y="237" fill="#d9e8fa" text-anchor="middle" font-size="12">位置目标 · rad</text></svg></div>
+<figcaption>绿色是本体历史，蓝色是目标槽。图画的是同一个 Actor，不是三套网络。</figcaption></figure>
+<div class="grid">
+<div class="card"><h3 class="teal">本体历史 · [B, 3, 72]</h3><p>每帧 50 维本体：机身坐标陀螺仪 (3)、投影重力 (3)、关节角 (22)、关节角速度 (22)。再拼上上一次<em>实际下发</em>的 22 维关节目标。</p></div>
+<div class="card"><h3 class="blue">目标 · [B, 6, 267]</h3><p>每槽 14 个点 × 18（目标 XYZ 3、相对当前连杆误差 3、目标旋转 6D、旋转误差 6D）＋14 位点 Mask＋1 个时间偏移（秒）。未选点置零。旋转可省略并置零。</p></div>
+<div class="card"><h3>输出 · [B, 22]</h3><p><code>clamp(q_measured + 0.55·tanh(head), limits)</code>。50 Hz 更新绝对关节位置目标（rad），2 ms 物理步内用 PD＋力矩限幅执行。Actor 不输出力矩，也不读地面反力。</p></div></div>
+<p>点序为骨盆、双侧髋/膝/踝、躯干、双侧肩/肘/腕，实际排列以 <code>fk.py</code> 的常量 <code>TRACK</code> 为准。公开训练 Mask：<code>root</code>、<code>hands</code>、<code>root_hands</code>、<code>ends</code>、<code>root_ends</code>、<code>upper</code>、<code>root_upper</code>、<code>whole</code>。单独双脚/双腿子集属于单独诊断，不是这版的原训练模式。</p></section>
+
+<section id="modes"><h2>02 · 三个测试输入，差别只在目标如何来</h2>
+<div class="scroll"><table><thead><tr><th>对照</th><th>目标槽</th><th>坐标变换</th><th>用途</th></tr></thead><tbody>
+<tr><td>原训练式预览</td><td>6 帧 XYZ＋旋转</td><td>世界参考点 → 以仿真里的机器人骨盆估计转换</td><td>看旧 tracker 的完整输入表现</td></tr>
+<tr><td>单帧＋锚点</td><td>当前帧 XYZ</td><td>仍用仿真骨盆，能看见相对世界轨迹的误差</td><td>去掉预览/旋转，对照输入信息量</td></tr>
+<tr><td>Pico 式相对点</td><td>当前帧 XYZ</td><td>人体传感器点先经人体骨盆坐标与人体到机器人标定；不依赖机器人世界定位</td><td>部署目标接口；本页不宣称已上机</td></tr>
+</tbody></table></div>
+<p>公开随机域训练以段为单位固定 Mask，约 25% 只用当前帧，约 50% 不提供目标旋转。六帧偏移为 1、2、3、4、5、far 控制帧，far 为 6–33；单帧偏移为 0。<strong>训练中的单帧仍用参考世界点换算，不等于 Pico 式相对点训练。</strong></p>
+<p class="alert">机器人侧 API <code>RobotLocalController.step()</code> 需要已经换算好的骨盆相对点（x 前、y 左、z 上），并不负责 Pico 设备标定，也不代表会自动处理丢点或临时切换 Mask。没有绝对平移指令不保证脚不会漂移。</p></section>
+
+<section id="wm"><h2>03 · 世界模型、价值网络与部署隔离</h2>
+<div class="grid"><div class="card"><h3 class="blue">WM：223 → 192 × 3 → 56</h3><p>57 维不变状态＋22 维目标与关节角误差＋45 维碰撞几何离地信号＋99 维物理上下文。三层 192 宽的 SiLU／LayerNorm MLP，预测校正后的局部状态增量。名义 PD 响应做先验，网络学残差，半隐式积分得到下一状态。</p></div>
+<div class="card"><h3 class="amber">Critic：197 → 256 → 128 → 1</h3><p>57 维不变状态＋14 点 × 9 的完整参考位姿误差＋14 位 Mask。标量价值给想象末端 bootstrap，并以 λ-return 拟合。Critic 看完整参考，但不把它传给 Actor。</p></div>
+<div class="card"><h3 class="teal">部署只运行 Actor</h3><p>世界模型和价值网络均不执行。Actor 通过固定 FK 获得当前骨盆系连杆位置。世界模型不读指令、Mask 或未来参考，56 维增量也不是接触力输出。</p></div></div>
+<p><b>99 维物理上下文</b> = 总质量 1、地面摩擦 1、骨盆系质心偏移 3、Kp／Kd／力矩上限／电机反射惯量各 22、每步实际平均扰动力与力矩 6。按列 RunningNorm 的输入、残差和增量统计由真实 MuJoCo 采样更新，想象内不更新；Critic 的输入也有独立 RunningNorm。</p></section>
+
+<section id="dr"><h2>04 · 随机域：物理参数与传感器分开</h2>
+<div class="scroll"><table><thead><tr><th>每个环境重置时抽取</th><th>范围</th><th>去哪里</th></tr></thead><tbody>
+<tr><td>地面摩擦与总质量</td><td>μ = 0.30–1.50；标称约 16.92 kg ±3 kg，质量和惯量相应缩放</td><td>仿真＋WM 上下文</td></tr>
+<tr><td>质心</td><td>骨盆系 X/Y/Z 分别 ±8/±8/±5 mm</td><td>仿真＋WM 上下文</td></tr>
+<tr><td>关节</td><td>各关节 Kp、Kd 独立 ×0.80–1.20；力矩上限 ×0.75–1.00；反射惯量 ×0.80–1.20</td><td>仿真＋WM 上下文</td></tr>
+<tr><td>外扰</td><td>约 30% 采样段有一段 50 ms 机身脉冲；力 XYZ ±10/±10/±2 N；力矩 XYZ ±1/±1/±0.5 N·m</td><td>仿真＋WM（20 ms 内的实际重叠均值）</td></tr>
+<tr><td>本体观测延迟</td><td>0 或 1 个控制帧，即 0/20 ms；最近下发动作不延迟</td><td>Actor 读延迟后的传感数据，不读延迟标签</td></tr>
+<tr><td>本体噪声</td><td>陀螺仪、倾角、q、qd 均匀有界噪声，等效 σ = 0.025 rad/s、0.006 rad、0.005 rad、0.10 rad/s；前三项另有段内固定偏置 ±0.015、±0.010、±0.005（同单位）</td><td>Actor 读受扰观测；WM 状态监督仍用仿真真值</td></tr>
+</tbody></table></div><p>这里没有把延迟当作动作传输延迟，也没把随机参数或外扰真值拼进 Actor。弱硬件评估的额外限制不是训练范围。</p></section>
+
+<section id="train"><h2>05 · 一个 iteration 的训练顺序</h2>
+<div class="seq"><b>1</b><div><strong>CPU MuJoCo 采集：32 环境 × 16 步。</strong> 从动作片段起始状态采样，分配 Mask、指令时间槽和独立随机域；每环境保存 17 帧状态、16 个动作和传感历史。常规＋短段使用内存映射；短段终点后的持有动作不当作新的跟踪目标。</div></div>
+<div class="seq"><b>2</b><div><strong>更新 CUDA 世界模型。</strong> 缓存真实状态、动作和上下文，更新归一化；每轮通常 6 次 WM 更新，每次 128 个 8 步窗口。首轮从零训练可加 60 次预热。自回归预测的状态与真实后续状态按分量尺度比较。</div></div>
+<div class="seq"><b>3</b><div><strong>更新 CUDA Actor。</strong> 采样 64 个想象起点，展开最多 32 步（640 ms）。冻结 WM 与 Critic 的参数，但保留经模型状态的梯度：<code>奖励/末端价值 → 预测状态 → 旧一步动作 → Actor 参数</code>。短片终点以后不贡献跟踪梯度。不是 PPO。</div></div>
+<div class="seq"><b>4</b><div><strong>更新 CUDA Critic，再保存。</strong> 使用有效想象步的 λ-return（γ=0.99，λ=0.95）拟合标量价值。正式训练每 500 轮保存一次加最终存档。32 环境是采样规模，64/128 是不同的网络批量；GPU 不运行当前的 MuJoCo 物理。</div></div>
+</section>
+
+<section id="gait"><h2>06 · 当前腿部减振试验：只改训练奖励</h2>
+<p>公开基础奖励：全身跟踪与可见点跟踪混合，外加全关节动作变化和关节速度正则。单独的腿部对照从同结构检查点热启动，在不改变网络、指令分布和物理随机域的前提下增加三项：</p>
+<ul><li>对腿部位置目标二阶差分做 Huber 惩罚，踝权重大于膝、髋。</li><li>从参考动作的脚跟/前掌高度和速度识别低速近地的支撑点；只在支撑期抑制预测足底滑移和过度离地。</li><li>摆动和正常过渡仍有原跟踪目标。奖励中的支撑相位是训练标签，真实接触力用于闭环仿真验收，不进入 Actor。</li></ul>
+<p class="alert">该试验不是已验证修复，也不是新权重发布。用同批动作比踝角高频、碎步、前进、塌落及静站漂移；不能把站着不动算成行走改善。Pico 式相对目标还需要单独验证锚点缺失时的保持能力。</p></section>
+
+<footer>核对源码：<a href="policy.py">Actor 与命令</a> · <a href="q1_local_actor.py">局部遥操接口</a> · <a href="q1_domain_ctx.py">物理上下文</a> · <a href="q1_domain.py">采样与想象</a> · <a href="train_q1_dr.py">训练入口</a> · <a href="DOMAIN_RANDOMIZATION.md">随机域及复现说明</a>。本页无脚本和外部资源，下载后可离线查看。</footer>
+</main></body></html>
