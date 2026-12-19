@@ -4,6 +4,8 @@
 
 **目前是可运行的 MuJoCo 研究原型。** 已在 Linux CPU 上验证数据转换、正运动学、训练更新、掩码隔离和逐模式回放。没有发布可部署的 Q1 权重。打开 [交互式网络与掩码说明](Q1_Masked_Control.html) 需下载后在浏览器中查看。
 
+**[当前 Q1 网络架构、输入输出、随机域与 BPTT 训练（中文 HTML）](Q1_BPTT_Architecture.html)**。下载后用浏览器打开。新页讲解带物理上下文的训练入口和 Pico 式相对目标；下文原有 `SparseController` 示例是依赖根定位的世界参考接口，不等同于 Pico 部署接口。
+
 ## 从干净目录开始
 
 使用 Python 3.12，以下命令都在本仓库的 `q1/` 里执行。首个脚本下载固定版本的 [Q1 v3 MJCF](https://github.com/QyroTech/qyro-q1-urdf/blob/9657817ba375f41b0e5d2b62d8d6b72b757cdf4f/xml/q1_v3.xml)，检查源文件与转换结果的 SHA-256。也可以给它传入 `--source /path/to/q1_v3.xml` 使用同版本的本地源文件。
