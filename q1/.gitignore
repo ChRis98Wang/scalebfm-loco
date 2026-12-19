@@ -1,0 +1,17 @@
+q1.xml
+*.npz
+*.pt
+*.onnx
+*.xml
+*.json
+*.jsonl
+__pycache__/
+*.pyc
+.ruff_cache/
+data/
+demo_data/
+train_data/
+eval_data/
+runs/
+results/
+.venv/

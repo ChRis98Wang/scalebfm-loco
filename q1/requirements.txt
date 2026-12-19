@@ -1,0 +1,5 @@
+# Tested with Python 3.12, Linux x86_64. Install torch from the appropriate index first.
+numpy>=1.26,<3
+scipy>=1.13,<2
+mujoco==3.4.0
+torch>=2.7,<3

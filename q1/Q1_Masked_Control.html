@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q1 · 一套策略，八种输入</title>
+<style>
+:root{--ink:#14253a;--dim:#536376;--line:#d8e1ea;--bg:#f5f7f9;--blue:#144bce;--tint:#eaf1ff;--orange:#ad480e;--mono:"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding:22px}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif}a{color:var(--blue);text-underline-offset:4px}main,nav{max-width:1168px;margin:auto;padding:0 28px}nav{display:flex;justify-content:space-between;align-items:center;height:70px;border-bottom:1px solid var(--line);gap:8px;font-size:13px}nav a{text-decoration:none;color:var(--dim);margin-left:1.4em}nav b{font:700 14px var(--mono);letter-spacing:.05em}nav b:before{content:'';display:inline-block;background:var(--blue);width:12px;height:12px;margin-right:10px;transform:skew(-14deg);box-shadow:4px 0 #8eb7ff}header{padding:38px 0 24px}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,4.1vw,49px);letter-spacing:-.04em;line-height:1.3;margin:6px 0 12px}h2{font-size:clamp(24px,3vw,32px);line-height:1.45;letter-spacing:-.025em;margin:5px 0 10px}h3{font-size:18px;line-height:1.5}p{color:var(--dim)}header p{max-width:850px;font-size:16px}section{margin:0 0 48px}small{font:600 12px/1.5 var(--mono);letter-spacing:.09em;color:var(--blue)}strong{color:var(--ink)}.paper{border:1px solid var(--line);border-radius:16px;background:white;overflow:hidden}.modes{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:14px;border-bottom:1px solid var(--line)}button{font:inherit;font-size:14px;color:var(--ink);padding:9px 2px;border:1px solid var(--line);background:#fff;cursor:pointer;border-radius:9px;line-height:1.6}button span{display:block;font:600 12px/1.7 var(--mono);color:var(--dim)}button:hover{border-color:var(--blue)}button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}button[aria-pressed=true] span{color:#d4e2ff}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffab60;outline-offset:2px}
+#demo{display:grid;grid-template-columns:40% 60%}.model{background:radial-gradient(#cfd8e5 .65px,transparent 1px) 0 0/16px 16px,#f5f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid var(--line);padding:16px 4px;position:relative}.model svg{display:block;width:100%;max-width:460px}.legend{display:flex;gap:22px;justify-content:center;color:var(--dim);font-size:13px}.legend span:before{content:"";width:9px;height:9px;display:inline-block;border-radius:100%;background:white;border:1.5px solid #7e8b99;margin-right:6px}.legend span:nth-child(1):before{background:var(--blue);border-color:var(--blue)}.view{padding:26px 32px 24px;min-width:0}.titleline{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}.titleline em{font:600 14px var(--mono);color:var(--blue);white-space:nowrap}.view p{font-size:14px;min-height:50px}.lead{stroke:#8e9ba9;fill:none;stroke-width:1.1}.hot .lead{stroke:var(--blue)}.pt{fill:#fff;stroke:#8897a7;stroke-width:1.75}.hot .pt{fill:var(--blue);stroke:#fff;stroke-width:2}.halo{fill:none}.hot .halo{fill:#3e7fff;opacity:.22}.dot text{font:13px sans-serif;fill:var(--dim)}.hot text{font-weight:700;fill:var(--blue)}.probe .halo{stroke:#de6719;stroke-width:2;opacity:1;fill:none}.dot{cursor:crosshair}.dot text,.pt,.halo{transition:fill .16s}.grid,.bits{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}.grid{margin-top:14px}.grid b{display:block;text-align:center;font-size:13px;line-height:1.25;color:#6a7989;font-weight:500}.grid b[data-on="1"]{color:var(--blue);font-weight:700}.grid i{display:block;height:11px;background:#e9eef4;margin:3px 0;border-radius:2px}.grid b[data-on="1"] i{background:#3870dd}.grid b[data-probe="1"] i{outline:1px solid #e77f38}.grid b span{display:block;margin-bottom:6px}.bits{padding:6px 0;border-top:1px solid var(--line)}.bits b{font:600 13px/1.52 var(--mono);color:#65758a;text-align:center;background:#eef2f6;border-radius:3px}.bits b.on{color:white;background:var(--blue)}.hints{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:12px;margin-top:14px}.math{font-size:14px;color:var(--dim);padding:10px 13px;background:var(--tint);border-radius:7px;margin:9px 0 12px}.math b{color:var(--blue)}.slider{display:flex;align-items:center;gap:14px;font:13px/2 var(--mono);color:var(--dim)}input[type=range]{flex:1;min-width:50px;accent-color:var(--blue);margin:0}output{font-weight:700;color:var(--blue);min-width:50px;text-align:right}.note{font-size:14px;border-top:1px solid var(--line);padding:14px 22px;background:#fbfcfe}.paper + p{margin-top:12px;font-size:14px}.intro{margin:0 0 20px;max-width:880px}.pair{display:grid;grid-template-columns:1fr 1fr}.pad{padding:22px 26px}.pad + .pad{border-left:1px solid var(--line)}.pad p{font-size:14px}.net{display:block;width:100%;max-width:510px;margin:4px auto 8px}.net text,.sequence text{font:14px sans-serif;fill:var(--ink)}.net .mono,.sequence .mono{font:12px var(--mono);fill:var(--dim)}.net .focus,.sequence .focus{fill:var(--blue);font-weight:700}.sequence{display:block;width:100%;margin:0 auto 16px;max-width:790px}.algorithm{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:16px;border-top:1px solid var(--line)}.algorithm b{display:block;margin-bottom:6px}.algorithm p{font-size:14px}.audit{background:#fff7ed;border-left:3px solid #d87127;padding:15px 20px;margin-top:15px;color:#714623;font-size:14px}.audit b{color:var(--orange)}.refs{display:grid;grid-template-columns:200px 1fr;gap:10px 26px;padding:16px 0;border-top:1px solid var(--line)}.refs a{font-weight:600}.refs p{font-size:14px}.refs + .refs{margin:0}footer{padding:15px 0 38px;font:12px/1.6 var(--mono);color:var(--dim);border-top:1px solid var(--line)}
+@media(max-width:890px){.modes{grid-template-columns:repeat(4,1fr)}.view{padding:20px 16px}.pad{padding:18px}.grid,.bits{gap:3px}.grid b{font-size:12px}.algorithm{gap:14px}.pair{grid-template-columns:1fr}.pad + .pad{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:730px){main,nav{padding:0 14px}nav{height:54px;font-size:12px}nav a{margin-left:10px}nav b{font-size:12px}.modes{padding:9px;gap:5px}button{font-size:13px;padding:6px 0}button span{font-size:11px}#demo{display:block}.model{border-right:0;border-bottom:1px solid var(--line);padding:2px 0 10px}.model svg{max-width:365px}.algorithm,.refs{grid-template-columns:1fr}.refs{gap:2px}.view p{min-height:0}.view{padding:15px}.note{padding:12px 15px}.sequence{min-width:600px}.scroll{overflow-x:auto}.pad{padding:16px 12px}.net text{font-size:16px}.net .mono{font-size:14px}header{padding:24px 0 17px}header p{font-size:14px}section{margin-bottom:34px}.titleline h3{font-size:16px}.titleline em{font-size:12px}.hints{font-size:11px}.slider{gap:7px}.grid,.bits{gap:2px}.legend{font-size:12px}.math{font-size:13px}h1{font-size:clamp(25px,7vw,36px)}}
+@media(max-width:375px){nav a:first-child{display:none}.view{padding:12px}button{font-size:12px}.slider{font-size:11px}}
+@media print{.paper{break-inside:avoid}section{margin-bottom:20px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}nav{display:none}body{background:#fff}.sequence{min-width:0}}
+</style>
+</head>
+<body>
+<nav><b>Q1 / MOTION</b><div><a href="#mask">指令</a><a href="#net">策略</a><a href="#grad">反传</a><a href="#code">开源</a></div></nav>
+<main>
+<header><small>Q1 V3 &nbsp; / &nbsp; 22 DOF &nbsp; / &nbsp; 50 Hz</small>
+<h1>一套全身策略，八种输入</h1>
+<p>给 Q1 两只手腕的轨迹，它还要自己决定怎么站稳、何时迈步。再给出骨盆和双踝，脚步就有了明确目标。切换下方模式，查看同一个 Actor 能收到哪些信息。</p></header>
+<section id="mask">
+<div class="paper">
+<div id="modes" class="modes" role="group" aria-label="选择目标点组合"></div>
+<div id="demo">
+<div class="model">
+<svg viewBox="0 0 440 451" role="img" aria-label="Q1 机器人正面投影，左右按机器人自身定义。蓝点为可见目标。">
+<defs>
+<linearGradient id="metal" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#bfccdb"/><stop offset=".28" stop-color="#edf2f7"/><stop offset=".7" stop-color="#f8fbff"/><stop offset="1" stop-color="#b9cadc"/></linearGradient>
+<linearGradient id="carbon" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#5e7288"/><stop offset="1" stop-color="#172c44"/></linearGradient>
+<g id="limbs" stroke="#6e839b" stroke-width="1.3" stroke-linejoin="round">
+<path d="M245 74L278 78 300 144 319 201" stroke="#4b5c72" stroke-width="16" fill="none"/>
+<circle cx="278" cy="78" r="16.5" fill="url(#metal)"/>
+<path d="M267 92l24-7 9 27-1 21-13 4-12-16Z" fill="url(#metal)"/>
+<path d="M281 104l10-3 5 16-7 2Z" fill="#acbdcf"/>
+<circle cx="300" cy="144" r="12" fill="url(#carbon)"/>
+<path d="M288 155l24-7 10 40-16 5Z" fill="url(#metal)"/>
+<path d="M299 159l6-2 7 22-6 2Z" fill="#a7b7c9"/>
+<path d="M309 202l17-6 9 19-2 13-11 4-7-14-2 4-5-2Z" fill="url(#carbon)"/>
+<path d="M238 213l25 23 6 79 4 90" fill="none" stroke="#435670" stroke-width="23"/>
+<ellipse cx="257" cy="220" rx="18" ry="19" fill="url(#carbon)"/>
+<path d="M246 235l3-11 26-2 5 14-3 19-27 4Z" fill="url(#metal)"/>
+<path d="M248 261l32-2 5 20-8 24-21 1-8-21Z" fill="url(#metal)"/>
+<path d="M255 270h18v5h-18Zm0 9h18v3h-18Z" fill="#8aa0b7"/>
+<circle cx="269" cy="315" r="14.5" fill="url(#carbon)"/>
+<path d="M253 326l33-1-2 30-3 32-20 1-6-36Z" fill="url(#metal)"/>
+<path d="M264 335h14l-2 34-7 3Z" fill="#acbdcf"/>
+<path d="M259 391l25-1 3 18-3 6h-23Z" fill="url(#carbon)"/>
+<path d="M258 413l3-6 22 1 11 8 1 7-41 1Z" fill="url(#metal)"/>
+<path d="M254 424l41-1" stroke="#22394f" stroke-width="4"/>
+</g>
+</defs>
+<path d="M220 4V437M22 425h396" stroke="#b9c7d8" stroke-dasharray="4 5"/>
+<ellipse cx="220" cy="427" rx="94" ry="6" fill="#dce4ee"/>
+<use href="#limbs"/><use href="#limbs" transform="translate(440) scale(-1 1)"/>
+<g stroke="#657b92" stroke-width="1.4" stroke-linejoin="round">
+<path d="M207 44h26v30h-26Z" fill="url(#carbon)"/>
+<rect x="190" y="10" width="60" height="45" rx="16" fill="url(#metal)"/>
+<rect x="194" y="21" width="52" height="23" rx="9" fill="url(#carbon)"/>
+<path d="M208 32h6m12 0h6" stroke="#83e0f7" stroke-width="3" stroke-linecap="round"/>
+<path d="M193 126h54l-4 37-4 42h-38l-4-42Z" fill="url(#carbon)"/>
+<path d="M179 77l13-13h56l13 13-5 46-14 26h-44l-14-26Z" fill="url(#metal)"/>
+<path d="M186 84l7-9h54l7 9-8 18-26 6-26-6Z" fill="#334863"/>
+<path d="M204 117h32m-30 5h28m-25 5h22" stroke="#93a7bc" stroke-width="2.6"/>
+<path d="M200 176h40l-1 13h-38Z" fill="url(#metal)"/>
+<path d="M185 203l16-9h38l16 9-14 27-21 9-21-9Z" fill="url(#metal)"/>
+</g>
+<text x="220" y="95" text-anchor="middle" font-size="12" font-family="monospace" fill="#fff">Q1</text>
+<g id="dots"></g>
+</svg>
+<div class="legend"><span>目标可见</span><span>目标隐藏</span></div>
+</div>
+<div class="view">
+<div aria-live="polite"><div class="titleline"><h3 id="modeName"></h3><em id="count"></em></div><p id="description"></p></div>
+<div class="hints"><span>六帧未来目标 · 每格 18 维</span><span>列序与 Q1 数据一致</span></div>
+<div class="grid" id="matrix"></div>
+<div class="bits" id="bits" aria-label="14 位可见性"></div>
+<div class="math" id="total"></div>
+<p>每个点含目标位置、位置差、目标旋转和旋转差，维度分别为 3、3、6、6。隐藏点的 18 维全部清零，再拼接 14 位可见性和 1 个时间偏移。</p>
+<div class="hints"><label for="far">近五帧固定为 +1 至 +5</label><span>拖动查看第六帧的时间</span></div>
+<div class="slider"><span>+6</span><input id="far" type="range" min="6" max="33" value="18"><span>+33</span><output id="offset" for="far"></output></div>
+</div>
+</div>
+<div class="note"><strong>如何读图</strong>　正面示意，左右按机器人自身定义。手、脚取腕和踝的连杆原点。每次重置抽一种组合，整段保持一致。隐藏目标后，本体传感器仍能读取全部关节。</div>
+</div>
+</section>
+<section id="net">
+<small>01 &nbsp; / &nbsp; ACTOR</small>
+<h2>先读自身状态，再读可见目标</h2>
+<p class="intro">这是按 Q1 构建的轻量策略。每个控制周期为 20 ms。历史序列只记录本体观测和已发出的动作。未来目标以当前机器人为坐标基准，计算时无需借用隐藏的参考骨盆。</p>
+<div class="paper">
+<div class="pair">
+<div class="pad">
+<h3>历史自注意力</h3>
+<svg class="net" viewBox="0 0 450 205" role="img" aria-label="动作与观测交错，外加查询向量，共七个 token">
+<g id="history"></g>
+<path d="M26 136H424V192H26Z" fill="#eff4ff" rx="5"/>
+<text x="225" y="158" text-anchor="middle" class="focus">Self-attention　·　4 heads</text>
+<text x="225" y="180" text-anchor="middle">取最后一个 token 作为查询</text>
+</svg>
+<p>每帧的本体观测 O 占 50 维，包含角速度、投影重力、关节角和关节速度。上一次下发的关节目标 A 占 22 维。两者分别投影为 96 维，交错排列后加入可学习的查询向量 Q 和位置编码。</p>
+</div>
+<div class="pad">
+<h3>未来目标交叉注意力</h3>
+<svg class="net" viewBox="0 0 450 205" role="img" aria-label="每个未来帧编码为 96 维，作为键和值，查询来自历史">
+<g id="future"></g>
+<rect x="6" y="136" width="82" height="56" rx="4" fill="#dce8ff"/>
+<path d="M88 164H108" stroke="#144bce" stroke-width="2"/><path d="M108 164l-7-4v8Z" fill="#144bce"/>
+<text x="47" y="159" text-anchor="middle" class="focus">历史 Q</text><text x="47" y="180" class="mono" text-anchor="middle">1 × 96</text>
+<rect x="109" y="136" width="331" height="56" rx="4" fill="#eff4ff"/>
+<text x="274" y="158" text-anchor="middle" class="focus">Cross-attention　·　4 heads</text>
+<text x="274" y="180" text-anchor="middle">融合后保留查询残差</text>
+</svg>
+<p>六帧目标各自从 267 维投影至 96 维，作为键 K 和值 V。查询可根据本体状态选择时间信息。动作头将 96 维结果映射到 128 维，再输出 22 维关节残差。</p>
+</div></div>
+<div class="note"><strong>动作上限</strong>　每个关节的 PD 目标取当前实测角度加上 0.55 × tanh（网络输出），单位 rad，再按关节限位裁剪。若直接叠加整套参考关节角，双腕模式也会收到被隐藏的腿部指令。</div>
+</div>
+</section>
+<section id="grad">
+<small>02 &nbsp; / &nbsp; WORLD MODEL</small>
+<h2>世界模型学 8 步，策略反传 32 步</h2>
+<p class="intro">世界模型预测执行关节目标后身体会怎样运动。换成另一组可见点，机器人仍遵循相同的动力学，因此八种指令可以共用一个模型。</p>
+<div class="paper pad">
+<div class="scroll">
+<svg class="sequence" viewBox="0 0 790 224" role="img" aria-label="三十二步想象轨迹，起点来自仿真，逐步累计可微奖励，末端价值反向传播">
+<text x="24" y="22" class="focus">一条想象轨迹 · 同一组 mask</text><text x="765" y="22" text-anchor="end" class="mono">32 × 20 ms = 640 ms</text>
+<g id="ticks"></g>
+<path d="M36 111H709" fill="none" stroke="#144bce" stroke-width="2"/>
+<path d="M708 111l-8-5v10Z" fill="#144bce"/>
+<text x="30" y="139" class="mono">s₀</text><text x="674" y="139" class="mono">s₃₂</text>
+<rect x="712" y="73" width="64" height="71" rx="9" fill="#ffe9d5"/>
+<text x="744" y="101" text-anchor="middle" style="fill:#a44914">Critic</text><text x="744" y="124" text-anchor="middle" style="fill:#a44914">V₃₂</text>
+<path d="M745 147v12q0 12-12 12H36" fill="none" stroke="#be571c" stroke-width="2"/>
+<path d="M32 171l10 5v-10Z" fill="#be571c"/>
+<text x="392" y="203" text-anchor="middle" style="fill:#a44914">逐步奖励和末端价值的梯度，沿预测状态回传到同一套 Actor 参数</text>
+</svg>
+</div>
+<div class="algorithm">
+<div><b>①　拟合动力学</b><p>MuJoCo 每 2 ms 更新物理，每 10 个子步执行一次策略。用连续 8 步仿真数据监督世界模型，让它在自己的上一步预测上继续推演。</p></div>
+<div><b>②　优化 Actor</b><p>从仿真状态出发，每步根据预测姿态重算正运动学和指令误差。冻结世界模型和 Critic 的参数，保留对动作与状态的梯度，连续展开 32 步。</p></div>
+<div><b>③　估计后续收益</b><p>Critic 读取状态、全身参考误差及当前 mask，估计 0.64 秒以后的收益。训练时可以用完整参考评价动作，推理时只运行策略和观测计算。</p></div>
+</div>
+</div>
+<div class="audit"><b>怎样确认 mask 真正生效？</b>　保持本体、历史和可见轨迹不变，替换所有隐藏点，动作输出应不变。再改变可见点，检查策略确实会响应。只有逐模式在仿真里回放，才能判断落足和稳定性。</div>
+</section>
+<section id="code">
+<small>03 &nbsp; / &nbsp; REFERENCES</small>
+<h2>可复用的公开工作</h2>
+<p class="intro">本页讲解 Q1 v3 的原型。下面区分已有开源方案与本次适配，公开项目的成绩不能直接当作这套策略的结果。</p>
+<div class="refs"><a href="https://github.com/SherlockNolan/ScaleBFM_Plus/tree/main/experiments/q1_scalebfm_supermimic">Q1 · ScaleBFM_Plus ↗</a><p>已有 Q1 的 22 关节、14 点、八模式 SuperMimic 训练入口。对比其 q1_contact_v2 和本项目的 q1_v3，两份模型在肘坐标系下的手部目标原点相差约 77.6 mm。需要用本机模型重新计算目标，不能直接复用位置标签。</p></div>
+<div class="refs"><a href="https://github.com/Hxxxz0/ScaleBFM_Plus/blob/main/ScaleTrack/README.md#fast-training-with-a-learned-world-model-supermimic">G1 · ScaleBFM_Plus ↗</a><p>公开了把多模式 Transformer 与 SuperMimic 可微训练结合的方案，可参考八步拟合、32 步策略更新和仿真一致性检查。</p></div>
+<div class="refs"><a href="https://scalebfm.github.io/assets/paper/paper.pdf#page=25">ScaleBFM · 表 4 ↗</a><p>八组预设可见点及重置采样规则。这里使用 Q1 的连杆顺序，关节维度和网络宽度按原型设置。</p></div>
+<div class="refs"><a href="https://roboparty.github.io/PartyMimic/">PartyMimic ↗</a><p>在线拟合世界模型、可微想象轨迹和价值引导。Q1 原型采用该项目的世界模型，另写多模式观测和动作头。</p></div>
+</section>
+<footer>Q1 V3　/　研究原型　/　仅仿真验证</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const modes=[
+['骨盆',[0],'适合指定身体移动和转向。抬脚高度、步态与双臂摆动留给策略决定，无法指定哪一只脚先落地。'],
+['双腕',[10,13],'只给左右手腕的运动。策略要自己协调躯干和迈步。若要跟踪世界坐标中的双腕，需知道机器人在该坐标系中的位姿。'],
+['骨盆＋双腕',[0,10,13],'同时指定身体移动与手部动作。适合边走边伸手，无法单独指定双脚的落点。'],
+['四末端',[3,6,10,13],'给双腕和双踝的位姿。落脚和手部目标已知，骨盆高度与身体朝向仍需策略自行协调。'],
+['骨盆＋四末端',[0,3,6,10,13],'双腕和双踝决定末端轨迹，骨盆给出身体移动方向。适合先验证舞步或踢腿，膝、肘和躯干仍由策略协调。'],
+['双臂',[8,9,10,11,12,13],'给左右肩、肘、腕指定轨迹。更能约束手臂形状，身体移动和下肢姿态仍有多种可行解。'],
+['骨盆＋双臂',[0,8,9,10,11,12,13],'同步约束双臂形状与骨盆移动。适合走动中的上肢表演，双脚落地节奏需要策略补足。'],
+['全身',[...Array(14).keys()],'全部 14 点都可见，可作为跟踪完整动作时的基准。给出目标仍不保证能完成动作，滑脚、力矩与平衡需要单独评估。']]
+const labels=['骨盆','左髋','左膝','左踝','右髋','右膝','右踝','躯干','左肩','左肘','左腕','右肩','右肘','右腕']
+const pts=[[220,226,282,360],[263,236,246,360],[269,315,315,360],[273,405,396,360],[176,236,246,80],[170,315,315,80],[166,405,396,80],[220,163,163,80],[278,78,78,360],[300,144,125,360],[319,201,198,360],[161,78,78,80],[139,144,125,80],[120,201,198,80]]
+$('dots').innerHTML=pts.map(([x,y,v,u],i)=>{let sign=u>220?1:-1;return '<g class="dot" id="d'+i+'"><path class="lead" d="M'+x+' '+y+' L'+(x+sign*Math.abs(v-y))+' '+v+' H'+u+'"/><circle class="halo" cx="'+x+'" cy="'+y+'" r="12"/><circle class="pt" cx="'+x+'" cy="'+y+'" r="6.7"/><text x="'+(u+sign*6)+'" y="'+(v+4)+'" text-anchor="'+(sign==1?'start':'end')+'">'+labels[i]+'</text></g>'}).join('')
+$('modes').innerHTML=modes.map(([label,ix],i)=>'<button type="button" id="m'+i+'"><span>'+ix.length+' 点</span>'+label+'</button>').join('')
+$('matrix').innerHTML=labels.map((l,i)=>'<b id="col'+i+'"><span>'+l[0]+'<br>'+l[1]+'</span>'+'<i></i>'.repeat(6)+'</b>').join('')
+labels.forEach((l,i)=>{for(let e of [$('d'+i),$('col'+i)]){e.onmouseenter=()=>probe(i,1);e.onmouseleave=()=>probe(i,0)}})
+function probe(i,v){$('d'+i).classList.toggle('probe',!!v);$('col'+i).dataset.probe=v}
+function choose(k){
+ const [name,ix,info]=modes[k],n=ix.length
+ modes.forEach((m,i)=>$('m'+i).setAttribute('aria-pressed',String(k===i)))
+ $('modeName').textContent=name
+ $('count').textContent=n+' / 14 点可见'
+ $('description').textContent=info
+ $('bits').innerHTML=labels.map((label,i)=>{let ok=ix.includes(i);$('d'+i).classList.toggle('hot',ok);$('col'+i).dataset.on=+ok;return '<b class="'+(ok?'on':'')+'">'+(+ok)+'</b>'}).join('')
+ $('total').innerHTML='每帧 <b>'+n+' × 18 = '+n*18+' 维</b> 目标特征可见，另有 '+(14-n)*18+' 维置零。输入宽度固定为 <b>267</b>。'
+}
+modes.forEach((m,i)=>$('m'+i).onclick=()=>choose(i))
+choose(4)
+function token(x,y,w,h,fill){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="'+fill+'"/>'}
+function label(x,y,t,cls=''){return '<text x="'+x+'" y="'+y+'" class="'+cls+'" text-anchor="middle">'+t+'</text>'}
+function line(x,y,u,v,c='#ccd8ef'){return '<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'"/>'}
+const xs=Array.from({length:7},(_,i)=>36+63*i)
+$('history').innerHTML=xs.map((x,i)=>xs.map(u=>line(x,69,u,124)).join('')+token(x-24,34,48,35,i===6?'#cbddff':i%2?'#dce8fe':'#e9eef3')+label(x,57,i===6?'Q':i%2?'O':'A','focus')).join('')+label(67,23,'t − 2','mono')+label(193,23,'t − 1','mono')+label(319,23,'t','mono')+label(414,23,'query','mono')
+function timing(){
+const f=+$('far').value
+$('offset').textContent=20*f+' ms'
+$('future').innerHTML=[1,2,3,4,5,f].map((t,i)=>{const x=45+i*72;return token(x-29,34,58,35,'#eaf1ff')+label(x,23,'+'+t,'mono')+Array.from({length:14},(_,j)=>'<rect id="g'+i+'-'+j+'" x="'+(x-24+j*3.5)+'" y="42" width="2.6" height="19" fill="'+($('col'+j).dataset.on==='1'?'#346ad6':'#c8d4e4')+'"/>').join('')+line(x,70,143+i*53,135,'#93abd9')}).join('')+token(155,87,175,29,'#fff')+label(242,107,'K, V   ·   6 × 96','mono')
+}
+$('far').oninput=timing
+$('modes').addEventListener('click',timing)
+timing()
+$('ticks').innerHTML=Array.from({length:32},(_,i)=>{let x=38+i*20;return token(x,70,16,27,Math.floor(i/8)%2?'#84a7ea':'#3469ce')+line(x+8,97,x+8,111,'#396bd6')+line(x+8,111,x+8,165,'#e9a16b')+'<circle cx="'+(x+8)+'" cy="111" r="3.5" fill="#144bce"/><circle cx="'+(x+8)+'" cy="161" r="3" fill="#be571c"/>'+([0,7,15,23,31].includes(i)?label(x+8,58,'t+'+(i+1),'mono'):'')}).join('')
+</script>
+</body></html>

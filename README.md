@@ -1,5 +1,7 @@
 # ScaleBFM-Loco
 
+**[Q1 · 22-DoF masked motion tracking](q1/README.md)** — standalone MuJoCo research prototype with eight command modes, a PartyMimic world model, FRAX motion import and per-mode evaluation. The G1 workflow below is unchanged.
+
 An **unofficial engineering fork** of [ScaleBFM](https://github.com/zengweishuai/ScaleBFM)
 for Unitree G1: AMASS retargeting, Transformer/PPO training, sparse 3D body-target
 control and physical interaction demos.
