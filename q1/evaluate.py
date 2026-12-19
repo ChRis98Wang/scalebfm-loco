@@ -24,9 +24,10 @@ from train import H, initialize, wm_rollout
 
 
 def load(path, device, folder, pattern):
-    fk, actor, wm, critic = initialize(42, device)
-    if path is not None:
-        ck = torch.load(path, map_location=device, weights_only=True)
+    ck = torch.load(path, map_location=device, weights_only=True) if path is not None else None
+    kind = ck["config"].get("wm_kind", "absolute") if ck else "absolute"
+    fk, actor, wm, critic = initialize(42, device, wm_kind=kind)
+    if ck is not None:
         for key, m in (("actor", actor), ("wm", wm), ("critic", critic)):
             m.load_state_dict(ck[key])
     for m in (actor, wm, critic):
@@ -34,12 +35,15 @@ def load(path, device, folder, pattern):
     return Library(folder, fk, device, pattern), fk, actor, wm
 
 
-def windows(lib, length):
+def windows(lib, length, stride=None):
     rows = []
     for name, (i, j) in zip(lib.names, lib.ranges):
         # Two general windows, with additional probes for long clips.
         headroom = j - i - length - 33
         if headroom < 0:
+            continue
+        if stride:
+            rows.extend((name, k, i + k) for k in range(0, headroom + 1, stride))
             continue
         starts = [0, headroom // 2]
         if j - i >= 1500:
@@ -169,16 +173,21 @@ def main():
     p.add_argument("--device", default="cpu")
     p.add_argument("--data", type=Path, default=ROOT / "data")
     p.add_argument("--pattern", default="*.npz")
+    p.add_argument(
+        "--stride", type=int, help="Evaluate a regular grid with this many frames between starts"
+    )
     p.add_argument("--steps", type=int, default=32)
     p.add_argument("--chunk", type=int, default=16, help="windows per MuJoCo batch")
     args = p.parse_args()
+    if args.stride is not None and args.stride < 1:
+        p.error("stride must be positive")
     if args.chunk <= 0:
         p.error("chunk must be positive")
     if args.steps < H:
         p.error("Need 32 steps or more")
     lib, fk, actor, wm = load(args.checkpoint, args.device, args.data, args.pattern)
     check = check_mask(lib, fk, actor)
-    rows = windows(lib, args.steps)
+    rows = windows(lib, args.steps, args.stride)
     # Bound memory for multi-clip evaluation. Aggregate means by window count.
     parts = []
     for start in range(0, len(rows), args.chunk):
@@ -199,6 +208,7 @@ def main():
             for k, metrics in parts[0][key].items()
         }
     result["mask_test"] = check
+    result["stride"] = args.stride
     result["checkpoint"] = str(args.checkpoint)
     result["clips_without_window"] = [
         n for n, (i, j) in zip(lib.names, lib.ranges) if j - i < args.steps + 33

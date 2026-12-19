@@ -9,8 +9,9 @@ import numpy as np
 import torch
 from torch import nn
 
+from dynamics import MODELS
 from fk import FK
-from party.networks import Critic, WorldModel
+from party.networks import Critic
 from party.objective import actor_objective
 from policy import (
     CRITIC_DIM,
@@ -33,13 +34,13 @@ K, H = 8, 32
 GAMMA, LAM = 0.99, 0.95
 
 
-def initialize(seed, device, threads=1):
+def initialize(seed, device, threads=1, wm_kind="absolute"):
     torch.set_num_threads(threads)
     torch.manual_seed(seed)
     np.random.seed(seed)
     fk = FK(XML).float().to(device)
     actor = Actor().to(device)
-    wm = WorldModel(22, 0, hidden=(192, 192, 192), structured=True, dt=0.02).to(device)
+    wm = MODELS[wm_kind](22, 0, hidden=(192, 192, 192), structured=True, dt=0.02).to(device)
     wm.DRIFT_W = 0.55  # 10 semi-implicit substeps in 20 ms
     critic = Critic(CRITIC_DIM).to(device)
     return fk, actor, wm, critic
@@ -107,7 +108,10 @@ def update_norms(wm, b):
     S0, S1 = idx(b["S"], (slice(None), slice(None, -1))), idx(b["S"], (slice(None), slice(1, None)))
     a = b["a"]
     wm.in_norm.update(wm.inputs(S0, a, None, a[..., :0]))
-    wm.out_norm.update(wm.targets(S0, S1))
+    label = wm.targets(S0, S1)
+    if hasattr(wm, "prior"):
+        label = label - wm.prior(S0, a)
+    wm.out_norm.update(label)
     wm.inc_norm.update(wm.increments(S0, S1))
 
 
@@ -117,7 +121,7 @@ def wm_rollout(wm, S, a):
         yield S
 
 
-def wm_loss(wm, b, batch):
+def wm_loss(wm, b, batch, one_step_weight=0.0):
     a = b["a"]
     i = torch.randint(len(a), (batch,), device=a.device)
     j = torch.randint(a.shape[1] - K + 1, (batch,), device=a.device)
@@ -128,7 +132,16 @@ def wm_loss(wm, b, batch):
     floors = a.new_tensor(
         [0.003] * 3 + [0.005] * 3 + [0.02] * 3 + [0.05] * 3 + [0.003] * 22 + [0.05] * 22
     )
-    return (wm.state_error(pred, target) / torch.maximum(wm.inc_norm.std(), floors)).square().mean()
+    scale = torch.maximum(wm.inc_norm.std(), floors)
+    loss = (wm.state_error(pred, target) / scale).square().mean()
+    if one_step_weight:
+        # Reuse all 8 observed states to supervise immediate response alongside
+        # the original free-running window. No additional simulator samples.
+        src = idx(b["S"], (i[:, None], win))
+        cmds = a[i[:, None], win]
+        forced = wm.step(src, cmds, None, cmds[..., :0])
+        loss = loss + one_step_weight * (wm.state_error(forced, target) / scale).square().mean()
+    return loss
 
 
 def reward(body, S, lib, f, a, prev, mask, visible_weight):
@@ -200,7 +213,12 @@ def optimize(net, opt, loss):
 
 def train(args):
     device = torch.device(args.device)
-    fk, actor, wm, critic = initialize(args.seed, device, args.threads)
+    ck = torch.load(args.init, map_location=device, weights_only=True) if args.init else None
+    previous = ck["config"].get("wm_kind", "absolute") if ck else None
+    if previous and args.wm_kind and args.wm_kind != previous:
+        raise ValueError("Cannot change WM inputs while reusing a fitted world model")
+    args.wm_kind = args.wm_kind or previous or "absolute"
+    fk, actor, wm, critic = initialize(args.seed, device, args.threads, args.wm_kind)
     lib = Library(args.data, fk, device, args.pattern)
     sim = Sim(XML, args.envs)
     oa, ow, oc = [
@@ -210,7 +228,6 @@ def train(args):
     replay = []
     if args.init is not None:
         # Weight warm start only. The simulator, normalizer sample stream and optimizer schedule restart.
-        ck = torch.load(args.init, map_location=device, weights_only=True)
         for key, m in (("actor", actor), ("wm", wm), ("critic", critic)):
             m.load_state_dict(ck[key])
     if any((args.out / key).exists() for key in ("model.pt", "config.json", "train.jsonl")):
@@ -229,7 +246,7 @@ def train(args):
         update_norms(wm, segment)
         losses = []
         for k in range(args.wm_updates + (args.warmup if it == 1 else 0)):
-            lw = wm_loss(wm, b, args.wm_batch)
+            lw = wm_loss(wm, b, args.wm_batch, args.one_step_weight)
             optimize(wm, ow, lw)
             losses.append(float(lw.detach()))
         wm.requires_grad_(False)
@@ -271,6 +288,17 @@ def train(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--one-step-weight",
+        type=float,
+        default=0.0,
+        help="add observed-state one-step supervision to 8-step unrolling",
+    )
+    p.add_argument(
+        "--wm-kind",
+        choices=tuple(MODELS),
+        help="world model variant, defaults to absolute on new runs or inherits --init",
+    )
     p.add_argument("--init", type=Path, help="load actor, WM and critic weights into a new run")
     p.add_argument("--data", type=Path, default=ROOT / "data")
     p.add_argument("--pattern", default="*.npz", help="filename glob, e.g. '*walk*'")
@@ -316,6 +344,11 @@ if __name__ == "__main__":
         p.error("positive counts and steps >= 8 required")
     if args.threads < 1 or args.lr <= 0:
         p.error("threads and learning rate must be positive")
-    if not 0 <= args.visible_weight <= 1 or args.noise < 0 or args.warmup < 0:
+    if (
+        not 0 <= args.visible_weight <= 1
+        or args.noise < 0
+        or args.warmup < 0
+        or args.one_step_weight < 0
+    ):
         p.error("bad weight, noise or warmup")
     train(args)

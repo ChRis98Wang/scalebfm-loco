@@ -69,6 +69,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkpoint", type=Path, required=True)
     p.add_argument("--output", type=Path, default=Path("jacobian.json"))
+    p.add_argument(
+        "--actor-checkpoint", type=Path, help="use this common actor in place of the checkpoint actor"
+    )
     p.add_argument("--data", type=Path, default=ROOT / "data")
     p.add_argument("--pattern", default="*.npz")
     p.add_argument("--mode", type=int, choices=range(8), default=4)
@@ -78,7 +81,13 @@ if __name__ == "__main__":
     if not 0 < args.epsilon < 0.05:
         p.error("expected 0 < epsilon < .05 rad")
     models = load(args.checkpoint, "cpu", args.data, args.pattern)
+    if args.actor_checkpoint:
+        models[2].load_state_dict(
+            torch.load(args.actor_checkpoint, map_location="cpu", weights_only=True)["actor"]
+        )
     result = check(*models, args.steps, args.epsilon, args.mode)
+    result["checkpoint"] = str(args.checkpoint)
+    result["actor_checkpoint"] = str(args.actor_checkpoint or args.checkpoint)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, allow_nan=False, indent=2))
     for k, s in result["steps"].items():

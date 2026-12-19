@@ -64,7 +64,7 @@ target_rad = controller.step(qpos, qvel, "hands", wrist_xyz, wrist_R, far=16)
 | 目标编码 | 每点位置 3、位置误差 3、旋转 6、旋转误差 6，逐点屏蔽，再接 14 位 mask 和时间偏移，每帧 267 维 |
 | 历史编码 | 三帧 50 维本体和 22 维上次动作，分别投影到 96 维，交错排列并加查询向量 |
 | Actor | 一层 4 头自注意力，交叉注意力读取 6 个目标，输出 22 个关节目标 |
-| 动力学 | 57 维不变状态特征与 22 维动作输入，三层 192 维 MLP，输出 56 维状态增量及积分修正 |
+| 动力学 | 基线为 57 维不变状态特征与 22 维动作输入，三层 192 维 MLP，输出 56 维状态增量及积分修正 |
 | Critic | 仿真状态特征、下一帧完整参考位姿误差和 mask，以 λ-return 更新 |
 | 训练 | MuJoCo 采样轨迹做 8 步自回归拟合。冻结 WM 与 Critic 权重后，对 32 步奖励和末端价值反传，保留动作和状态梯度 |
 
@@ -97,6 +97,38 @@ python evaluate.py --data eval_data --checkpoint runs/mixed/model.pt --output ru
 5. `compare_models.py /path/to/q1_contact_v2.xml` 可比较两版 MJCF。对照[已公开的 Q1 SuperMimic 实验](https://github.com/SherlockNolan/ScaleBFM_Plus/tree/857dbc6ef2263c89b6bf60f9368aeac15b086ecc/experiments/q1_scalebfm_supermimic)，v3 的 22 个关节限位均更窄，左右腕相对其手部固定点各差约 77.6 mm。这个数值是两种几何定义之差。
 
 物理步长 2 ms，策略步长 20 ms。每足用 5 个球近似接触，去除了头部碰撞网格。PD、扭矩上限和转子惯量均取仿真假设。当前平地任务不包含球、外部载荷、传感器延迟或域随机化。全程跟踪、长时梯度可靠性和硬件闭环仍需验证。
+
+## Q1 世界模型对照实验
+
+固定真实仿真步长 2 ms、控制频率 50 Hz、世界模型训练窗口 8 步和 Actor BPTT 32 步。以下选项只影响训练中的世界模型。四种模型使用同一套策略输入和动作语义。
+
+| `--wm-kind` | 动态模型输入与计算 |
+|---|---|
+| `absolute` | 原版基线，输入绝对关节目标。老检查点与新实验默认使用此项 |
+| `error` | 用目标角减去当前关节角。对两个量都保留梯度 |
+| `pd` | 在关节误差基础上，加入由全身惯性矩阵计算的线性 PD 响应，网络预测剩余变化 |
+| `foot` | 在 PD 版本上，利用当前状态的可微 FK 计算十个足底球到平面的有符号距离，并给每个距离应用 tanh(d/0.04) |
+
+`pd` 的姿态固定为轻微屈膝，初始化时计算一次悬空机器人的 28×28 质量矩阵。22 个关节的位置误差和速度组成 44 个输入，在该姿态下对每个基向量做 10 个半隐式子步。最后得到一个固定的线性映射，包含关节间的耦合与骨盆的反作用。它没有显式求解接触，也没有覆盖全部姿态下的惯量变化。重力、接触、饱和与其他偏差由网络从采样数据中学习。仿真器仍使用完整的非线性运动方程和力矩限幅。
+
+训练时 `--one-step-weight` 可为每个实测状态增加一步预测损失，默认 0。即使打开，原有 8 步自回归拟合仍保留。加载旧检查点自动恢复其对应的模型类型，禁止在 `--init` 时改变输入语义。
+
+### 对齐梯度检查的条件
+
+```bash
+python verify_dynamics.py
+python train.py --data demo_data --iters 2 --wm-kind pd --out runs/pd
+python check_feedback.py --data demo_data --checkpoint runs/pd/model.pt \
+  --actor-checkpoint runs/smoke/model.pt --steps 8 --sensitivity --output runs/pd/feedback.json
+python check_dynamics.py --data demo_data --checkpoint runs/pd/model.pt \
+  --actor-checkpoint runs/smoke/model.pt --steps 8 --output runs/pd/open.json
+```
+
+1. `verify_dynamics.py` 对同一个模型比较自动微分和双精度中心差分。该测试定位实现错误，不评价物理真实性。
+2. `check_feedback.py` 微扰首步实际目标角，后续每步都在各自的新状态上重算 FK、目标误差、历史和动作。它对比模型和 MuJoCo 的闭环位置雅可比。使用 `--mode 4` 选择骨盆与四末端，使用 `--steps 32` 同时看第 1、8、32 步。
+3. `check_dynamics.py` 固定后续动作，检查开环响应。比较两套模型时，给两次运行传入同一个 `--actor-checkpoint`，保证评估策略一致。
+4. 每个窗口分别计算 42 个位置分量对 22 个首步目标的导数。触碰上下限的输入列排除。余弦只看方向，相对误差也受幅度影响。加 `--sensitivity` 可检查把扰动缩小一半后仿真差分本身是否稳定。
+5. `evaluate.py` 和 `check_feedback.py` 支持 `--stride 32`，每隔 32 帧按参考状态重新初始化。短窗口不检验长时间平衡，也不等于整段完成率。梯度诊断只针对首步动作对位置的影响，不能等同于完整策略参数的回报梯度。
 
 ## 来源和许可
 
