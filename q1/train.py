@@ -11,6 +11,7 @@ from torch import nn
 
 from dynamics import MODELS
 from fk import FK
+from mirror import augment
 from party.networks import Critic
 from party.objective import actor_objective
 from policy import (
@@ -220,6 +221,8 @@ def train(args):
     args.wm_kind = args.wm_kind or previous or "absolute"
     fk, actor, wm, critic = initialize(args.seed, device, args.threads, args.wm_kind)
     lib = Library(args.data, fk, device, args.pattern)
+    if args.mirror:
+        augment(lib, fk)
     sim = Sim(XML, args.envs)
     oa, ow, oc = [
         torch.optim.Adam(m.parameters(), lr=lr)
@@ -288,6 +291,7 @@ def train(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mirror", action="store_true", help="add left-right mirrored references at training time")
     p.add_argument(
         "--one-step-weight",
         type=float,

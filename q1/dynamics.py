@@ -92,4 +92,63 @@ class FootModel(PDWorldModel):
         return super().inputs(S, a, ap, torch.cat([xi, torch.tanh(z.flatten(-2) / 0.04)], -1))
 
 
-MODELS = {"absolute": WorldModel, "error": ErrorWorldModel, "pd": PDWorldModel, "foot": FootModel}
+class BodyModel(PDWorldModel):
+    """Signed ground clearance of every Q1 collision primitive, derived from S alone.
+
+    Includes non-foot support such as kneeling. For each primitive take the
+    vertical component of the center minus its downward support radius.
+    Smooth the cylinder and box support functions near axis-aligned poses.
+    """
+
+    def __init__(self, num_j, xi_dim, **kwargs):
+        m = Sim(XML, 1).m
+        G = mujoco.mjtGeom
+        if (
+            m.geom_type[0] != G.mjGEOM_PLANE
+            or m.geom_bodyid[0] != 0
+            or m.geom_pos[0, 2] != 0
+            or not np.allclose(m.geom_quat[0, 1:3], 0)
+        ):
+            raise ValueError("Expected flat ground at z=0")
+        types = (G.mjGEOM_SPHERE, G.mjGEOM_CYLINDER, G.mjGEOM_BOX)
+        ids = [i for t in types for i in range(1, m.ngeom) if m.geom_type[i] == t]
+        if len(ids) != m.ngeom - 1:
+            raise ValueError("Unsupported geometry in Q1 collision model")
+        super().__init__(num_j, xi_dim + len(ids), **kwargs)
+        self.geom_ids = tuple(ids)
+        self.counts = tuple(int((m.geom_type[ids] == t).sum()) for t in types)
+        names = [m.body(m.geom_bodyid[i]).name for i in ids]
+        self.fk = FK(XML, tuple(dict.fromkeys(names))).float()
+        self.register_buffer("links", torch.tensor([self.fk.names.index(n) for n in names]))
+        mats = np.empty((len(ids), 9))
+        for row, i in enumerate(ids):
+            mujoco.mju_quat2Mat(mats[row], m.geom_quat[i])
+        self.register_buffer("pos", torch.tensor(m.geom_pos[ids], dtype=torch.float32))
+        self.register_buffer("axes", torch.tensor(mats.reshape(-1, 3, 3), dtype=torch.float32))
+        self.register_buffer("size", torch.tensor(m.geom_size[ids], dtype=torch.float32))
+
+    def clearance(self, S):
+        P, R = self.fk(S)
+        vertical = R[..., 2, :].index_select(-2, self.links)
+        z = P[..., 2].index_select(-1, self.links) + (vertical * self.pos).sum(-1)
+        direction = (vertical.unsqueeze(-1) * self.axes).sum(-2)
+        _, c, b = direction.split(self.counts, dim=-2)
+        sphere, cyl, box = self.size.split(self.counts, dim=0)
+        # Use the two transverse components directly to avoid cancellation near vertical.
+        radius = cyl[:, 0] * (c[..., :2].square().sum(-1) + 1e-8).sqrt()
+        radius = radius + cyl[:, 1] * (c[..., 2].square() + 1e-8).sqrt()
+        extent = (box * (b.square() + 1e-8).sqrt()).sum(-1)
+        return z - torch.cat((sphere[:, 0].expand_as(z[..., : self.counts[0]]), radius, extent), -1)
+
+    def inputs(self, S, a, ap, xi):
+        gap = self.clearance(S)
+        return super().inputs(S, a, ap, torch.cat((xi, torch.tanh(gap / 0.04)), -1))
+
+
+MODELS = {
+    "body": BodyModel,
+    "absolute": WorldModel,
+    "error": ErrorWorldModel,
+    "pd": PDWorldModel,
+    "foot": FootModel,
+}

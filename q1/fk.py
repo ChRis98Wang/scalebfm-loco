@@ -28,14 +28,16 @@ TRACK = (
 class FK(nn.Module):
     """Precompute local Rodrigues coefficients. All siblings run in one batch per level."""
 
-    def __init__(self, xml):
+    def __init__(self, xml, names=TRACK):
         super().__init__()
         m = mj.MjModel.from_xml_path(str(xml))
         root = m.body("pelvis").id
         if m.nq != 29 or m.jnt_type[0] != mj.mjtJoint.mjJNT_FREE or m.jnt_bodyid[0] != root:
             raise ValueError("Expected Q1 with a free pelvis and 22 hinge joints")
-        self.names = TRACK
-        ids = [m.body(name).id for name in TRACK]
+        self.names = tuple(names)
+        if not self.names:
+            raise ValueError("Expected at least one link name")
+        ids = [m.body(name).id for name in self.names]
         live = set(ids)
         for i in ids:
             while i != root:
@@ -87,6 +89,10 @@ class FK(nn.Module):
 
     def forward(self, S):
         p, R, _, _, q, _ = S
+        if not self.sizes:
+            return p.unsqueeze(-2).index_select(-2, self.track), R.unsqueeze(-3).index_select(
+                -3, self.track
+            )
         angle = (q - self.q0.to(q.dtype)).index_select(-1, self.joint)[..., None, None]
         local_R = (
             self.base.to(q.dtype)
